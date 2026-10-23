@@ -3,29 +3,50 @@
 import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { getAllOrders, updateOrderStatus } from "@/app/_api/api"
 
 import { Modal } from "../components/modal"
 import { OrdersTable, states } from "../features/orders-table"
-import { loadData, saveData } from "../lib/admin-store"
+import { adminErrorMessage } from "../lib/admin-store"
+
+// Shapes a server order into a table row. The server stores the status in
+// lowercase ("pending"), the table shows it capitalised ("Pending").
+function toRow(order, index, all) {
+  return {
+    id: order._id,
+    number: all.length - index,
+    customer: order.user?.email ?? "Deleted user",
+    foodCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+    date: new Date(order.createdAt).toLocaleDateString(),
+    total: order.totalPrice,
+    address: order.address || "—",
+    state: order.status.charAt(0).toUpperCase() + order.status.slice(1),
+  }
+}
 
 export default function OrdersPage() {
-  const [data, setData] = useState(null)
+  const [orders, setOrders] = useState(null)
   const [selected, setSelected] = useState([])
   const [bulkOpen, setBulkOpen] = useState(false)
+  const [error, setError] = useState("")
 
-  useEffect(() => {
-    setData(loadData())
-  }, [])
-
-  if (!data) {
-    return null
+  async function reload() {
+    try {
+      const all = await getAllOrders()
+      setOrders(all.map(toRow))
+    } catch (error) {
+      setError(adminErrorMessage(error))
+    }
   }
 
-  const orders = data.orders
+  useEffect(() => {
+    getAllOrders()
+      .then((all) => setOrders(all.map(toRow)))
+      .catch((error) => setError(adminErrorMessage(error)))
+  }, [])
 
-  function update(next) {
-    setData(next)
-    saveData(next)
+  if (!orders) {
+    return error ? <p className="text-sm text-destructive">{error}</p> : null
   }
 
   function toggle(orderId) {
@@ -42,13 +63,18 @@ export default function OrdersPage() {
     )
   }
 
-  function changeState(orderIds, state) {
-    update({
-      ...data,
-      orders: orders.map((order) =>
-        orderIds.includes(order.id) ? { ...order, state } : order
-      ),
-    })
+  async function changeState(orderIds, state) {
+    setError("")
+    // Show the change straight away, then save it.
+    setOrders((prev) =>
+      prev.map((order) => (orderIds.includes(order.id) ? { ...order, state } : order))
+    )
+    try {
+      await updateOrderStatus({ orderIds, status: state.toLowerCase() })
+    } catch (error) {
+      setError(adminErrorMessage(error))
+      reload()
+    }
   }
 
   function applyBulk(state) {
@@ -76,6 +102,8 @@ export default function OrdersPage() {
           Change delivery state
         </Button>
       </div>
+
+      {error && <p className="mb-4 text-sm text-destructive">{error}</p>}
 
       <OrdersTable
         orders={orders}

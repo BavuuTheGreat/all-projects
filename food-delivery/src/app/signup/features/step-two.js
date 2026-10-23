@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ChevronLeft } from 'lucide-react';
 
@@ -80,7 +81,7 @@ export function StepTwo({ onBack, onSubmit, submitting = false, submitError = ""
             <div className="flex flex-col gap-1">
                 <h1 className="text-2xl font-bold">Create a strong password</h1>
                 <p className="text-sm text-muted-foreground">
-                    Create a strong password with letters, numbers.
+                    Use at least 8 characters with letters, numbers and a symbol.
                 </p>
             </div>
             <form className="flex flex-col gap-6" onSubmit={handleSubmit} noValidate>
@@ -141,9 +142,9 @@ export function StepTwo({ onBack, onSubmit, submitting = false, submitError = ""
             </form>
             <p className="text-center text-sm text-muted-foreground">
                 Already have an account?{" "}
-                <a href="/login" className="text-primary underline-offset-4 hover:underline color:blue">
+                <Link href="/login" className="text-primary underline-offset-4 hover:underline">
                     Log in
-                </a>
+                </Link>
             </p>
         </div>
     )

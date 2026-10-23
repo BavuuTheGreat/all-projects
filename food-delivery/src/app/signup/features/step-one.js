@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ChevronLeft } from 'lucide-react';
 
@@ -50,7 +51,7 @@ export function StepOne({ onNext, defaultEmail = "" }) {
             <button
                 type="button"
                 aria-label="Go Back"
-                onClick={() => router.back()}
+                onClick={() => router.push("/")}
                 className="flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
             >
                 <ChevronLeft className="size-5" />
@@ -86,14 +87,14 @@ export function StepOne({ onNext, defaultEmail = "" }) {
                     variant="secondary"
                     className="mt-2 h-12 w-full rounded-1 text-base font-semibold"
                 >
-                    Let's Go
+                    Let&apos;s Go
                 </Button>
             </form>
             <p className="text-center text-sm text-muted-foreground">
                 Already have an account?{" "}
-                <a href="/login" className="text-primary underline-offset-4 hover:underline color:blue">
+                <Link href="/login" className="text-primary underline-offset-4 hover:underline">
                     Log in
-                </a>
+                </Link>
             </p>
         </div>
     )

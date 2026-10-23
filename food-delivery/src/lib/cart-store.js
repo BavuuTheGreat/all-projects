@@ -3,6 +3,7 @@
 // Each item: { id, name, price, image, quantity }
 
 import { saveCart as saveCartToServer, placeOrder as placeOrderOnServer } from "@/app/_api/api"
+import { getToken } from "@/lib/session"
 
 const CART_KEY = "nomnom-cart"
 
@@ -20,12 +21,16 @@ export function loadCart() {
   }
 }
 
-function getUserId() {
-  try {
-    return JSON.parse(window.localStorage.getItem("user"))?.id ?? null
-  } catch {
-    return null
-  }
+const ADDRESS_KEY = "nomnom-address"
+
+export function loadAddress() {
+  if (typeof window === "undefined") return ""
+  return window.localStorage.getItem(ADDRESS_KEY) || ""
+}
+
+export function saveAddress(address) {
+  window.localStorage.setItem(ADDRESS_KEY, address)
+  window.dispatchEvent(new Event(CART_CHANGED_EVENT))
 }
 
 // Images are left out: they are big data URLs and only needed for display.
@@ -37,9 +42,8 @@ function saveCart(cart) {
   window.localStorage.setItem(CART_KEY, JSON.stringify(cart))
   window.dispatchEvent(new Event(CART_CHANGED_EVENT))
 
-  const userId = getUserId()
-  if (userId) {
-    saveCartToServer({ userId, items: toServerItems(cart) }).catch((error) => {
+  if (getToken()) {
+    saveCartToServer({ items: toServerItems(cart) }).catch((error) => {
       console.error("Could not save cart:", error.message)
     })
   }
@@ -81,15 +85,19 @@ export function clearCart() {
 }
 
 // Sends the cart to the server as a new order, then empties it.
-// Throws if the user is not logged in or the request fails.
+// Throws if the user is not logged in, has no address, or the request fails.
 export async function placeOrder() {
-  const userId = getUserId()
-  if (!userId) {
+  if (!getToken()) {
     throw new Error("Please log in to place an order")
   }
 
+  const address = loadAddress()
+  if (!address) {
+    throw new Error("Add a delivery address first")
+  }
+
   const cart = loadCart()
-  const { order } = await placeOrderOnServer({ userId, items: toServerItems(cart) })
+  const { order } = await placeOrderOnServer({ items: toServerItems(cart), address })
   clearCart()
   return order
 }

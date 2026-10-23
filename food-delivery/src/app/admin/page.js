@@ -2,27 +2,55 @@
 
 import { useEffect, useState } from "react"
 
+import {
+  getMenu,
+  createCategory,
+  deleteCategory as deleteCategoryOnServer,
+  createFood,
+  updateFood,
+  deleteFood,
+} from "@/app/_api/api"
+
 import { CategoryList } from "./features/category-list"
 import { DishList } from "./features/dish-list"
 import { DishForm } from "./features/dish-form"
-import { loadData, saveData, newId } from "./lib/admin-store"
+import { adminErrorMessage } from "./lib/admin-store"
 
 export default function FoodMenuPage() {
   const [data, setData] = useState(null)
   const [selectedId, setSelectedId] = useState("all")
   const [form, setForm] = useState(null)
+  const [error, setError] = useState("")
+
+  async function reload() {
+    try {
+      setData(await getMenu())
+    } catch (error) {
+      setError(adminErrorMessage(error))
+    }
+  }
 
   useEffect(() => {
-    setData(loadData())
+    getMenu()
+      .then(setData)
+      .catch((error) => setError(adminErrorMessage(error)))
   }, [])
 
-  function update(next) {
-    setData(next)
-    saveData(next)
+  // Runs a change on the server, then reloads the menu.
+  async function run(request) {
+    setError("")
+    try {
+      await request()
+      await reload()
+      return true
+    } catch (error) {
+      setError(adminErrorMessage(error))
+      return false
+    }
   }
 
   if (!data) {
-    return null
+    return error ? <p className="text-sm text-destructive">{error}</p> : null
   }
 
   const { categories, foods } = data
@@ -33,42 +61,33 @@ export default function FoodMenuPage() {
       : categories.filter((category) => category.id === selectedId)
 
   function addCategory(name) {
-    update({ ...data, categories: [...categories, { id: newId(), name }] })
+    run(() => createCategory(name))
   }
 
   function deleteCategory(categoryId) {
-    update({
-      ...data,
-      categories: categories.filter((category) => category.id !== categoryId),
-      foods: foods.filter((food) => food.categoryId !== categoryId),
-    })
+    run(() => deleteCategoryOnServer(categoryId))
     if (selectedId === categoryId) {
       setSelectedId("all")
     }
   }
 
-  function saveDish(values, dish) {
-    if (dish) {
-      update({
-        ...data,
-        foods: foods.map((food) =>
-          food.id === dish.id ? { ...food, ...values } : food
-        ),
-      })
-    } else {
-      update({ ...data, foods: [...foods, { id: newId(), ...values }] })
-    }
-    setForm(null)
+  async function saveDish(values, dish) {
+    const saved = await run(() => (dish ? updateFood(dish.id, values) : createFood(values)))
+    if (saved) setForm(null)
   }
 
-  function deleteDish(dish) {
+  async function deleteDish(dish) {
     if (!dish) return
-    update({ ...data, foods: foods.filter((food) => food.id !== dish.id) })
-    setForm(null)
+    const deleted = await run(() => deleteFood(dish.id))
+    if (deleted) setForm(null)
   }
 
   return (
     <div className="flex flex-col gap-6">
+      {error && (
+        <p className="rounded-xl bg-background p-4 text-sm text-destructive">{error}</p>
+      )}
+
       <CategoryList
         categories={categories}
         foods={foods}

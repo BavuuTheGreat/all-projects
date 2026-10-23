@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronLeft } from 'lucide-react';
 
@@ -10,6 +11,7 @@ import { Label } from "@/components/ui/label"
 
 import { FieldError } from "../components/field-error"
 import { login } from "@/app/_api/api"
+import { saveSession } from "@/lib/session"
 
 export function LoginForm() {
   const router = useRouter()
@@ -18,9 +20,6 @@ export function LoginForm() {
   const [values, setValues] = useState({ email: "", password: "" })
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
-
-
-
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -43,9 +42,6 @@ export function LoginForm() {
     return nextErrors
   }
 
-
-
-
   async function handleSubmit(event) {
     event.preventDefault()
     const nextErrors = validate()
@@ -58,8 +54,8 @@ export function LoginForm() {
     setSubmitting(true)
     try {
       const data = await login(values)
-      localStorage.setItem("user", JSON.stringify(data.user))
-      router.push("/home")
+      saveSession(data)
+      router.push("/")
     } catch (error) {
       const status = error.response?.status
       if (status === 404) {
@@ -79,7 +75,7 @@ export function LoginForm() {
       <button
         type="button"
         aria-label="Go back"
-        onClick={() => router.back()}
+        onClick={() => router.push("/")}
         className="flex size-9 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
       >
         <ChevronLeft className="size-5" />
@@ -131,12 +127,6 @@ export function LoginForm() {
             className="h-11 gap-1 rounded-1 border-1 border-b border-input bg-transparent px-0 text-base shadow-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-0"
           />
           <FieldError>{errors.password}</FieldError>
-          <a
-            href="#"
-            className="text-sm text-foreground underline-offset-4 hover:underline"
-          >
-            Forgot password?
-          </a>
         </div>
 
         <FieldError>{errors.form}</FieldError>
@@ -153,10 +143,10 @@ export function LoginForm() {
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
-        Don't have an account?{" "}
-        <a href="/signup" className="text-primary underline-offset-4 hover:underline">
+        Don&apos;t have an account?{" "}
+        <Link href="/signup" className="text-primary underline-offset-4 hover:underline">
           Sign up
-        </a>
+        </Link>
       </p>
     </div>
   )

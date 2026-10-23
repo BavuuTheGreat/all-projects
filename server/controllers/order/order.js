@@ -1,6 +1,6 @@
-import mongoose from "mongoose";
 import { Order, calculateTotal } from "../../schemas/order-schema.js";
 
+const ORDER_STATUSES = ["pending", "delivered", "cancelled"];
 
 const cleanItems = (items) =>
     items.map(({ id, foodId, name, price, quantity }) => ({
@@ -10,17 +10,10 @@ const cleanItems = (items) =>
         quantity,
     }));
 
-const isValidUser = (userId) => mongoose.isValidObjectId(userId);
-
 
 export const getCartController = async (request, response) => {
     try {
-        const { userId } = request.params;
-        if (!isValidUser(userId)) {
-            return response.status(400).json({ message: "Valid userId is required" });
-        }
-
-        const cart = await Order.findOne({ user: userId, status: "cart" });
+        const cart = await Order.findOne({ user: request.user.id, status: "cart" });
         response.status(200).json({ message: "cart found", cart });
     } catch (err) {
         response.status(500).json({ message: "Internal Server Error", error: err });
@@ -30,14 +23,14 @@ export const getCartController = async (request, response) => {
 
 export const saveCartController = async (request, response) => {
     try {
-        const { userId, items } = request.body;
-        if (!isValidUser(userId) || !Array.isArray(items)) {
-            return response.status(400).json({ message: "userId and items are required" });
+        const { items } = request.body;
+        if (!Array.isArray(items)) {
+            return response.status(400).json({ message: "items are required" });
         }
 
         const cartItems = cleanItems(items);
         const cart = await Order.findOneAndUpdate(
-            { user: userId, status: "cart" },
+            { user: request.user.id, status: "cart" },
             { items: cartItems, totalPrice: calculateTotal(cartItems) },
             { upsert: true, returnDocument: "after", runValidators: true },
         );
@@ -54,20 +47,24 @@ export const saveCartController = async (request, response) => {
 
 export const placeOrderController = async (request, response) => {
     try {
-        const { userId, items } = request.body;
-        if (!isValidUser(userId) || !Array.isArray(items) || items.length === 0) {
-            return response.status(400).json({ message: "userId and at least one item are required" });
+        const { items, address } = request.body;
+        if (!Array.isArray(items) || items.length === 0) {
+            return response.status(400).json({ message: "Add at least one item to your cart" });
+        }
+        if (!address?.trim()) {
+            return response.status(400).json({ message: "Add a delivery address first" });
         }
 
         const orderItems = cleanItems(items);
         const order = await Order.create({
-            user: userId,
+            user: request.user.id,
             items: orderItems,
             totalPrice: calculateTotal(orderItems),
+            address,
             status: "pending",
         });
 
-        await Order.deleteOne({ user: userId, status: "cart" });
+        await Order.deleteOne({ user: request.user.id, status: "cart" });
 
         response.status(201).json({ message: "order placed", order });
     } catch (err) {
@@ -78,17 +75,45 @@ export const placeOrderController = async (request, response) => {
     }
 };
 
-export const getOrdersController = async (request, response) => {
+export const getMyOrdersController = async (request, response) => {
     try {
-        const { userId } = request.params;
-        if (!isValidUser(userId)) {
-            return response.status(400).json({ message: "Valid userId is required" });
-        }
-
-        const orders = await Order.find({ user: userId, status: { $ne: "cart" } })
+        const orders = await Order.find({ user: request.user.id, status: { $ne: "cart" } })
             .sort({ createdAt: -1 });
         response.status(200).json({ message: "orders found", orders });
     } catch (err) {
+        response.status(500).json({ message: "Internal Server Error", error: err });
+    }
+};
+
+// Admin: every placed order, newest first, with the customer's email.
+export const getAllOrdersController = async (request, response) => {
+    try {
+        const orders = await Order.find({ status: { $ne: "cart" } })
+            .sort({ createdAt: -1 })
+            .populate("user", "email");
+        response.status(200).json({ message: "orders found", orders });
+    } catch (err) {
+        response.status(500).json({ message: "Internal Server Error", error: err });
+    }
+};
+
+// Admin: set the status of one or more orders.
+export const updateOrderStatusController = async (request, response) => {
+    try {
+        const { orderIds, status } = request.body;
+        if (!Array.isArray(orderIds) || orderIds.length === 0 || !ORDER_STATUSES.includes(status)) {
+            return response.status(400).json({ message: "orderIds and a valid status are required" });
+        }
+
+        const result = await Order.updateMany(
+            { _id: { $in: orderIds }, status: { $ne: "cart" } },
+            { status },
+        );
+        response.status(200).json({ message: "orders updated", updated: result.modifiedCount });
+    } catch (err) {
+        if (err.name === "CastError") {
+            return response.status(400).json({ message: "Invalid order id" });
+        }
         response.status(500).json({ message: "Internal Server Error", error: err });
     }
 };

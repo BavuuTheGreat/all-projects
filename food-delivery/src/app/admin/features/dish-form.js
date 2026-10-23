@@ -202,7 +202,7 @@ export function DishForm({ categories, categoryId, dish, onSave, onDelete, onClo
   )
 }
 
-// Shrink the picture before saving so it fits comfortably in localStorage.
+// Shrink the picture before saving so the upload to the server stays small.
 const MAX_SIDE = 800
 
 function fileToDataUrl(file) {

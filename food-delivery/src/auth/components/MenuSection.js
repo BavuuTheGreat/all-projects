@@ -2,32 +2,26 @@
 
 import { useEffect, useState } from "react"
 
-import { loadData, DATA_CHANGED_EVENT } from "@/app/admin/lib/admin-store"
+import { getMenu } from "@/app/_api/api"
 import { addToCart } from "@/lib/cart-store"
 import FoodCard from "./FoodCard"
 
 export default function MenuSection() {
   const [data, setData] = useState(null)
+  const [error, setError] = useState("")
 
-  // localStorage only exists in the browser, so read it after mounting
-  // and refresh whenever the admin page saves something.
   useEffect(() => {
-    function refresh() {
-      setData(loadData())
-    }
-
-    refresh()
-    window.addEventListener("storage", refresh)
-    window.addEventListener(DATA_CHANGED_EVENT, refresh)
-
-    return () => {
-      window.removeEventListener("storage", refresh)
-      window.removeEventListener(DATA_CHANGED_EVENT, refresh)
-    }
+    getMenu()
+      .then(setData)
+      .catch(() => setError("Could not load the menu. Please try again later."))
   }, [])
 
+  if (error) {
+    return <p className="px-6 py-10 text-sm text-neutral-400 lg:px-[88px]">{error}</p>
+  }
+
   if (!data) {
-    return null
+    return <p className="px-6 py-10 text-sm text-neutral-400 lg:px-[88px]">Loading menu...</p>
   }
 
   const sections = data.categories

@@ -7,6 +7,7 @@ import { StepOne } from "./features/step-one"
 import { StepTwo } from "./features/step-two"
 
 import { signUp } from "@/app/_api/api"
+import { saveSession } from "@/lib/session"
 
 export default function Signup() {
   const router = useRouter()
@@ -24,8 +25,9 @@ export default function Signup() {
     setSubmitting(true)
     setSubmitError("")
     try {
-      await signUp({ email: formData.email, password: values.password })
-      router.push("/login?signedUp=1")
+      const data = await signUp({ email: formData.email, password: values.password })
+      saveSession(data)
+      router.push("/")
     } catch (error) {
       const status = error.response?.status
       if (status === 409) {
@@ -38,22 +40,6 @@ export default function Signup() {
     }
   }
 
-  const processForm = async (data) => {
-    try {
-      console.log(data);
-      
-      const response = await server.post("/auth/sign-up", {
-        email: data.email,
-        password: data.password,
-      });
-
-      localStorage.setItem("user", JSON.stringify(response.data.user));
-
-      router.push('/admin')
-    }catch(err) {
-      console.log(err)
-    }
-  }
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">

@@ -4,42 +4,33 @@ import { useEffect, useState } from "react"
 
 import { AdminLogin } from "./features/admin-login"
 import { Sidebar } from "./features/sidebar"
-import {
-  getAdminEmail,
-  isLoggedIn,
-  startSession,
-  endSession,
-} from "./lib/admin-store"
+import { getAdmin, startSession, endSession } from "./lib/admin-store"
 
 export default function AdminLayout({ children }) {
   const [ready, setReady] = useState(false)
   const [adminEmail, setAdminEmail] = useState(null)
-  const [loggedIn, setLoggedIn] = useState(false)
-
 
   useEffect(() => {
-    setAdminEmail(getAdminEmail())
-    setLoggedIn(isLoggedIn())
+    setAdminEmail(getAdmin()?.email ?? null)
     setReady(true)
   }, [])
 
-  function handleLoggedIn(email) {
-    startSession()
-    setAdminEmail(email)
-    setLoggedIn(true)
+  function handleLoggedIn(session) {
+    startSession(session)
+    setAdminEmail(session.user.email)
   }
 
   function handleLogOut() {
     endSession()
-    setLoggedIn(false)
+    setAdminEmail(null)
   }
 
   if (!ready) {
     return null
   }
 
-  if (!loggedIn || !adminEmail) {
-    return <AdminLogin adminEmail={adminEmail} onLoggedIn={handleLoggedIn} />
+  if (!adminEmail) {
+    return <AdminLogin onLoggedIn={handleLoggedIn} />
   }
 
   return (

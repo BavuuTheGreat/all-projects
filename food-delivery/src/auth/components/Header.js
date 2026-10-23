@@ -4,29 +4,43 @@ import { useEffect, useState } from "react";
 import { MapPin, ChevronRight, ShoppingCart, User } from "lucide-react";
 import Image from "next/image";
 import Logo from "../../images/food-delivery-logo.png";
-import { loadCart, CART_CHANGED_EVENT } from "@/lib/cart-store";
+import { loadCart, loadAddress, CART_CHANGED_EVENT } from "@/lib/cart-store";
+import { getUser, SESSION_CHANGED_EVENT } from "@/lib/session";
 import CartPanel from "./CartPanel";
+import AddressPanel from "./AddressPanel";
+import UserPanel from "./UserPanel";
 
 export default function Header() {
   const [cart, setCart] = useState([]);
-  const [cartOpen, setCartOpen] = useState(false);
+  const [address, setAddress] = useState("");
+  const [user, setUser] = useState(null);
+  // Which panel is open: "cart", "address", "user" or null.
+  const [panel, setPanel] = useState(null);
 
   // localStorage only exists in the browser, so read it after mounting
-  // and refresh whenever the cart changes (here or in another tab).
+  // and refresh whenever the cart, address or login changes (here or in another tab).
   useEffect(() => {
     function refresh() {
       setCart(loadCart());
+      setAddress(loadAddress());
+      setUser(getUser());
     }
 
     refresh();
     window.addEventListener("storage", refresh);
     window.addEventListener(CART_CHANGED_EVENT, refresh);
+    window.addEventListener(SESSION_CHANGED_EVENT, refresh);
 
     return () => {
       window.removeEventListener("storage", refresh);
       window.removeEventListener(CART_CHANGED_EVENT, refresh);
+      window.removeEventListener(SESSION_CHANGED_EVENT, refresh);
     };
   }, []);
+
+  function toggle(name) {
+    setPanel((open) => (open === name ? null : name));
+  }
 
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -41,24 +55,32 @@ export default function Header() {
             <p className="text-lg font-bold">
               Nom<span className="text-red-500">Nom</span>
             </p>
-            <p className="text-xs text-white-400">Swift delivery</p>
+            <p className="text-xs text-neutral-400">Swift delivery</p>
           </div>
         </div>
 
         
         <div className="flex items-center gap-3">
-          <button className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm">
-            <MapPin className="h-4 w-4 text-red-500" />
-            <span className="text-neutral-500">Delivery address:</span>
-            <span className="text-red-500">Add Location</span>
-            <ChevronRight className="h-4 w-4 text-neutral-400" />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => toggle("address")}
+              className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm"
+            >
+              <MapPin className="h-4 w-4 text-red-500" />
+              <span className="hidden text-neutral-500 sm:inline">Delivery address:</span>
+              <span className="max-w-[160px] truncate text-red-500">{address || "Add Location"}</span>
+              <ChevronRight className="h-4 w-4 text-neutral-400" />
+            </button>
+
+            {panel === "address" && <AddressPanel address={address} onClose={() => setPanel(null)} />}
+          </div>
 
           <div className="relative">
             <button
               type="button"
               aria-label="Open cart"
-              onClick={() => setCartOpen((open) => !open)}
+              onClick={() => toggle("cart")}
               className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white"
             >
               <ShoppingCart className="h-5 w-5 text-neutral-900" />
@@ -69,12 +91,21 @@ export default function Header() {
               )}
             </button>
 
-            {cartOpen && <CartPanel cart={cart} onClose={() => setCartOpen(false)} />}
+            {panel === "cart" && <CartPanel cart={cart} onClose={() => setPanel(null)} />}
           </div>
 
-          <button className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500">
-            <User className="h-5 w-5 text-white" />
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Account"
+              onClick={() => toggle("user")}
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-red-500"
+            >
+              <User className="h-5 w-5 text-white" />
+            </button>
+
+            {panel === "user" && <UserPanel user={user} onClose={() => setPanel(null)} />}
+          </div>
         </div>
 
       </div>
