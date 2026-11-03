@@ -75,6 +75,11 @@ export async function deleteFood(id) {
 
 // ---- orders ----
 
+export async function getCart() {
+    const { data } = await server.get("/orders/cart", asUser());
+    return data.cart;
+}
+
 export async function saveCart({ items }) {
     const { data } = await server.put("/orders/cart", { items }, asUser());
     return data;

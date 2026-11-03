@@ -10,7 +10,7 @@ const stateStyles = {
   Cancelled: "border-red-500 text-red-600",
 }
 
-export function OrdersTable({ orders, selected, onToggle, onToggleAll, onChangeState }) {
+export function OrdersTable({ orders, selected, onToggle, onToggleAll, onChangeState, emptyText = "No orders yet." }) {
   const allChecked = orders.length > 0 && selected.length === orders.length
 
   return (
@@ -68,7 +68,7 @@ export function OrdersTable({ orders, selected, onToggle, onToggleAll, onChangeS
       </table>
 
       {orders.length === 0 && (
-        <p className="px-4 py-6 text-sm text-muted-foreground">No orders yet.</p>
+        <p className="px-4 py-6 text-sm text-muted-foreground">{emptyText}</p>
       )}
     </div>
   )

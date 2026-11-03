@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label"
 import { FieldError } from "../components/field-error"
 import { login } from "@/app/_api/api"
 import { saveSession } from "@/lib/session"
+import { syncCartAfterLogin } from "@/lib/cart-store"
 
 export function LoginForm() {
   const router = useRouter()
@@ -55,6 +56,7 @@ export function LoginForm() {
     try {
       const data = await login(values)
       saveSession(data)
+      await syncCartAfterLogin()
       router.push("/")
     } catch (error) {
       const status = error.response?.status

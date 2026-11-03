@@ -1,7 +1,10 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Minus, Plus, Trash2, X } from "lucide-react"
+
+import { getToken } from "@/lib/session"
 
 import { clearCart, placeOrder, removeFromCart, updateQuantity } from "@/lib/cart-store"
 
@@ -14,8 +17,8 @@ export default function CartPanel({ cart, onClose }) {
     setPlacing(true)
     setMessage("")
     try {
-      await placeOrder()
-      setMessage("Order placed!")
+      const order = await placeOrder()
+      setMessage(`Order placed! Total $${order.totalPrice.toFixed(2)}. Track it under your account.`)
     } catch (error) {
       setMessage(error.response?.data?.message || error.message)
     } finally {
@@ -38,6 +41,15 @@ export default function CartPanel({ cart, onClose }) {
       </div>
 
       {message && <p className="text-sm text-neutral-600">{message}</p>}
+
+      {cart.length > 0 && !getToken() && (
+        <p className="text-sm text-neutral-600">
+          <Link href="/login" className="font-semibold text-red-500 hover:underline">
+            Log in
+          </Link>{" "}
+          to place your order. Your cart will be kept.
+        </p>
+      )}
 
       {cart.length === 0 ? (
         <p className="text-sm text-neutral-500">Your cart is empty.</p>

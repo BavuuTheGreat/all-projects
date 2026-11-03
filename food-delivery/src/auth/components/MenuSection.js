@@ -32,7 +32,7 @@ export default function MenuSection() {
     .filter((category) => category.foods.length > 0)
 
   return (
-    <section className="flex flex-col gap-10 px-6 py-10 lg:px-[88px]">
+    <section id="menu" className="flex scroll-mt-4 flex-col gap-10 px-6 py-10 lg:px-[88px]">
       {sections.length === 0 && (
         <p className="text-sm text-neutral-400">
           No dishes yet. Add some from the admin page.

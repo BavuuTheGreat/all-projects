@@ -8,6 +8,7 @@ import { StepTwo } from "./features/step-two"
 
 import { signUp } from "@/app/_api/api"
 import { saveSession } from "@/lib/session"
+import { syncCartAfterLogin } from "@/lib/cart-store"
 
 export default function Signup() {
   const router = useRouter()
@@ -27,6 +28,7 @@ export default function Signup() {
     try {
       const data = await signUp({ email: formData.email, password: values.password })
       saveSession(data)
+      await syncCartAfterLogin()
       router.push("/")
     } catch (error) {
       const status = error.response?.status

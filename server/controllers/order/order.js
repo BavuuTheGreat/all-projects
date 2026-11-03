@@ -1,14 +1,44 @@
+import mongoose from "mongoose";
 import { Order, calculateTotal } from "../../schemas/order-schema.js";
+import { Food } from "../../schemas/food.js";
 
 const ORDER_STATUSES = ["pending", "delivered", "cancelled"];
 
-const cleanItems = (items) =>
-    items.map(({ id, foodId, name, price, quantity }) => ({
-        foodId: foodId ?? id,
-        name,
-        price,
-        quantity,
-    }));
+// Builds order items from the menu in the database. Only the dish id and
+// quantity come from the browser; the name and price are always the menu's,
+// so a customer cannot change what they pay. Dishes that are no longer on the
+// menu are returned in `missing`.
+const priceItems = async (items) => {
+    const wanted = items
+        .map(({ id, foodId, quantity }) => ({
+            foodId: String(foodId ?? id ?? ""),
+            quantity: Math.floor(Number(quantity)),
+        }))
+        .filter((item) => item.quantity >= 1);
+
+    const ids = wanted
+        .map((item) => item.foodId)
+        .filter((foodId) => mongoose.isValidObjectId(foodId));
+    const foods = await Food.find({ _id: { $in: ids } });
+    const foodsById = new Map(foods.map((food) => [String(food._id), food]));
+
+    const priced = [];
+    const missing = [];
+    for (const item of wanted) {
+        const food = foodsById.get(item.foodId);
+        if (!food) {
+            missing.push(item.foodId);
+            continue;
+        }
+        priced.push({
+            foodId: item.foodId,
+            name: food.name,
+            price: food.price,
+            quantity: Math.min(item.quantity, 99),
+        });
+    }
+    return { items: priced, missing };
+};
 
 
 export const getCartController = async (request, response) => {
@@ -28,7 +58,8 @@ export const saveCartController = async (request, response) => {
             return response.status(400).json({ message: "items are required" });
         }
 
-        const cartItems = cleanItems(items);
+        // Dishes removed from the menu are dropped from the saved cart.
+        const { items: cartItems } = await priceItems(items);
         const cart = await Order.findOneAndUpdate(
             { user: request.user.id, status: "cart" },
             { items: cartItems, totalPrice: calculateTotal(cartItems) },
@@ -55,7 +86,17 @@ export const placeOrderController = async (request, response) => {
             return response.status(400).json({ message: "Add a delivery address first" });
         }
 
-        const orderItems = cleanItems(items);
+        const { items: orderItems, missing } = await priceItems(items);
+        if (missing.length > 0) {
+            return response.status(400).json({
+                message: "Some dishes in your cart are no longer on the menu. Remove them and try again.",
+                missing,
+            });
+        }
+        if (orderItems.length === 0) {
+            return response.status(400).json({ message: "Add at least one item to your cart" });
+        }
+
         const order = await Order.create({
             user: request.user.id,
             items: orderItems,

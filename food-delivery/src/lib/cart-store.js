@@ -2,7 +2,7 @@
 // server for logged-in users so it is saved in the database.
 // Each item: { id, name, price, image, quantity }
 
-import { saveCart as saveCartToServer, placeOrder as placeOrderOnServer } from "@/app/_api/api"
+import { getCart as getCartFromServer, saveCart as saveCartToServer, placeOrder as placeOrderOnServer } from "@/app/_api/api"
 import { getToken } from "@/lib/session"
 
 const CART_KEY = "nomnom-cart"
@@ -82,6 +82,33 @@ export function removeFromCart(id) {
 
 export function clearCart() {
   saveCart([])
+}
+
+// Call right after logging in. A cart filled while logged out is saved to the
+// account; otherwise the cart saved on the account is brought back.
+export async function syncCartAfterLogin() {
+  const cart = loadCart()
+  if (cart.length > 0) {
+    saveCart(cart)
+    return
+  }
+
+  try {
+    const saved = await getCartFromServer()
+    if (saved?.items?.length) {
+      saveCart(
+        saved.items.map(({ foodId, name, price, quantity }) => ({
+          id: foodId,
+          name,
+          price,
+          image: null,
+          quantity,
+        }))
+      )
+    }
+  } catch (error) {
+    console.error("Could not load saved cart:", error.message)
+  }
 }
 
 // Sends the cart to the server as a new order, then empties it.
